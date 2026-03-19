@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DM Action Tracker — Command Board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <style>
+    :root {
+      --bg: #080604;
+      --surface: #100e08;
+      --surface2: #181410;
+      --border: #2e2418;
+      --border-bright: #4a3820;
+      --gold: #c9a84c;
+      --gold-dim: #7a6230;
+      --gold-pale: #3a2e18;
+      --red: #8b2020;
+      --red-bright: #c43030;
+      --text: #e8dfc4;
+      --text-dim: #9a8f72;
+      --text-faint: #4a4538;
+      --green: #3d9e55;
+      --purple: #9a60d0;
+      --blue: #4a9acd;
+      --teal: #4acd8a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Crimson Text', serif;
+    }
+
+    /* ── Background texture ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(201,168,76,0.06) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 40% at 80% 100%, rgba(139,32,32,0.08) 0%, transparent 50%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%23ffffff' opacity='0.015'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Main App ── */
+    #app {
+      position: relative;
+      z-index: 1;
+      display: none;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    #app.visible { display: flex; }
+
+    /* ── Top Bar ── */
+    .topbar {
+      background: linear-gradient(135deg, #100e08 0%, #181410 50%, #100e08 100%);
+      border-bottom: 1px solid var(--border-bright);
+      padding: 0 32px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .topbar::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 5%; right: 5%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold-dim), transparent);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .topbar-icon { font-size: 20px; }
+
+    .topbar-title {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 18px;
+      color: var(--gold);
+      letter-spacing: 1px;
+    }
+
+    .topbar-subtitle {
+      font-size: 12px;
+      color: var(--text-dim);
+      font-style: italic;
+      border-left: 1px solid var(--border-bright);
+      padding-left: 14px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .round-display {
+      text-align: right;
+    }
+
+    .round-label {
+      font-family: 'Cinzel', serif;
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .round-number {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 24px;
+      color: var(--gold);
+      line-height: 1;
+    }
+
+    .btn-reset-zero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 10px 16px;
+      background: linear-gradient(135deg, #1a1a2a, #10101a);
+      border: 1px solid #3a3a6a;
+      border-radius: 3px;
+      color: #8080c0;
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-reset-zero:hover {
+      border-color: #6060aa;
+      color: #aaaaee;
+      box-shadow: 0 0 12px rgba(80,80,180,0.25);
+    }
+    .btn-reset-zero:active { transform: scale(0.97); }
+    .btn-reset-zero .btn-icon { font-size: 14px; }
+    .btn-reset-zero .btn-text { font-size: 9px; letter-spacing: 2px; }
+
+
+    .btn-new-round {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 10px 22px;
+      background: linear-gradient(135deg, #3a1010, #200a0a);
+      border: 1px solid var(--red);
+      border-radius: 3px;
+      color: #e08080;
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-new-round::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(180,40,40,0.3), transparent);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .btn-new-round:hover {
+      border-color: var(--red-bright);
+      color: #ffaaaa;
+      box-shadow: 0 0 16px rgba(180, 40, 40, 0.3);
+    }
+
+    .btn-new-round:hover::before { opacity: 1; }
+    .btn-new-round:active { transform: scale(0.97); }
+
+    .btn-new-round .btn-icon { font-size: 14px; }
+    .btn-new-round .btn-text { font-size: 9px; letter-spacing: 2px; }
+
+    /* ── Session Selector ── */
+    .session-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .session-label {
+      font-family: 'Cinzel', serif;
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .session-input {
+      background: var(--surface2);
+      border: 1px solid var(--border-bright);
+      border-radius: 2px;
+      color: var(--text);
+      font-family: 'Crimson Text', serif;
+      font-size: 14px;
+      padding: 5px 12px;
+      outline: none;
+      width: 180px;
+    }
+
+    .session-input:focus { border-color: var(--gold-dim); }
+
+    .btn-small {
+      padding: 5px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border-bright);
+      border-radius: 2px;
+      color: var(--text-dim);
+      font-family: 'Cinzel', serif;
+      font-size: 9px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-small:hover {
+      border-color: var(--gold-dim);
+      color: var(--gold-dim);
+    }
+
+    .connection-status {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #555;
+    }
+    .status-dot.live {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* ── Player Grid ── */
+    .main-content {
+      flex: 1;
+      padding: 28px 32px;
+    }
+
+    .section-heading {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-heading::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--border-bright), transparent);
+    }
+
+    .player-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    /* ── Player Card ── */
+    .player-card {
+      background: linear-gradient(145deg, #121008, #0e0c07);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--gold-pale);
+      border-radius: 4px;
+      padding: 16px;
+      transition: border-top-color 0.3s;
+      position: relative;
+    }
+
+    .player-card.has-activity {
+      border-top-color: var(--gold-dim);
+    }
+
+    .player-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 10%; right: 10%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(201,168,76,0.2), transparent);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+
+    .player-name {
+      font-family: 'Cinzel', serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: 0.5px;
+    }
+
+    .player-session {
+      font-size: 11px;
+      color: var(--text-faint);
+      font-style: italic;
+      margin-top: 1px;
+    }
+
+    .card-badge {
+      font-family: 'Cinzel', serif;
+      font-size: 8px;
+      letter-spacing: 1px;
+      padding: 3px 7px;
+      border-radius: 2px;
+      border: 1px solid var(--border-bright);
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .card-badge.full-used {
+      border-color: var(--red);
+      color: #e08080;
+      background: rgba(139, 32, 32, 0.15);
+    }
+
+    /* ── Action Slots on Card ── */
+    .card-slots {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .card-divider {
+      width: 1px;
+      height: 36px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    .dm-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      width: 54px;
+      height: 46px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: transparent;
+      position: relative;
+      transition: all 0.2s;
+    }
+
+    .dm-slot-icon {
+      font-size: 13px;
+      color: var(--text-faint);
+      line-height: 1;
+      margin-top: 8px;
+      transition: all 0.2s;
+    }
+
+    .dm-slot-label {
+      font-family: 'Cinzel', serif;
+      font-size: 6.5px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--text-faint);
+    }
+
+    /* Used states */
+    .dm-slot.used-action {
+      border-color: var(--gold-dim);
+      background: rgba(201,168,76,0.07);
+    }
+    .dm-slot.used-action .dm-slot-icon { color: var(--gold); text-shadow: 0 0 8px var(--gold); }
+    .dm-slot.used-action .dm-slot-label { color: var(--gold-dim); }
+
+    .dm-slot.used-bonus {
+      border-color: #8a5aaa;
+      background: rgba(140,90,180,0.07);
+    }
+    .dm-slot.used-bonus .dm-slot-icon { color: #b07ad0; text-shadow: 0 0 8px #b07ad0; }
+    .dm-slot.used-bonus .dm-slot-label { color: #8a5aaa; }
+
+    .dm-slot.used-react {
+      border-color: #3a7aaa;
+      background: rgba(60,120,180,0.07);
+    }
+    .dm-slot.used-react .dm-slot-icon { color: #4a9acd; text-shadow: 0 0 8px #4a9acd; }
+    .dm-slot.used-react .dm-slot-label { color: #3a7aaa; }
+
+    .dm-slot.used-invested {
+      border-color: #3a8a6a;
+      background: rgba(60,160,100,0.07);
+    }
+    .dm-slot.used-invested .dm-slot-icon { color: #4acd8a; text-shadow: 0 0 8px #4acd8a; }
+    .dm-slot.used-invested .dm-slot-label { color: #3a8a6a; }
+
+    /* ── Last updated ── */
+    .card-footer {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .last-updated {
+      font-size: 11px;
+      color: var(--text-faint);
+      font-style: italic;
+    }
+
+    .ism-tag {
+      font-family: 'Cinzel', serif;
+      font-size: 8px;
+      letter-spacing: 1px;
+      color: #3a8a6a;
+      border: 1px solid #1a4a3a;
+      padding: 2px 6px;
+      border-radius: 2px;
+    }
+
+    /* ── Empty state ── */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 64px 32px;
+      color: var(--text-dim);
+    }
+
+    .empty-icon {
+      font-size: 40px;
+      margin-bottom: 16px;
+      opacity: 0.4;
+    }
+
+    .empty-title {
+      font-family: 'Cinzel', serif;
+      font-size: 14px;
+      letter-spacing: 2px;
+      color: var(--text-faint);
+      margin-bottom: 8px;
+    }
+
+    .empty-sub {
+      font-size: 14px;
+      color: var(--text-faint);
+      font-style: italic;
+      max-width: 380px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    .haste-badge {
+      display: inline-block;
+      font-family: 'Cinzel', serif;
+      font-size: 8px;
+      letter-spacing: 1.5px;
+      color: #d0d050;
+      border: 1px solid #6a6a20;
+      background: rgba(60,60,10,0.4);
+      padding: 2px 6px;
+      border-radius: 2px;
+      margin-left: 7px;
+      vertical-align: middle;
+      box-shadow: 0 0 6px rgba(180,180,30,0.2);
+    }
+
+    .is-hasted {
+      border-top-color: #8a8a30 !important;
+    }
+
+    .dm-slot-hasted {
+      border-color: #3a3a1a;
+      color: #7a7a3a;
+    }
+
+    .used-hasted {
+      background: linear-gradient(145deg, #2a2a08, #1a1a04) !important;
+      border-color: #d0d050 !important;
+      color: #d0d050 !important;
+      box-shadow: 0 0 10px rgba(200,200,40,0.3) !important;
+    }
+    .used-hasted .dm-slot-icon { color: #d0d050; text-shadow: 0 0 8px #d0d050; }
+    .used-hasted .dm-slot-label { color: #9a9a30; }
+
+    /* ── Card Stats Section ── */
+    .card-stats {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .dm-stats-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .dm-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      min-width: 38px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 3px 5px 4px;
+    }
+
+    .dm-stat-icon { font-size: 10px; line-height: 1; }
+
+    .dm-stat-val {
+      font-family: 'Cinzel', serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .dm-saves-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+    }
+
+    .dm-saves-lbl {
+      font-family: 'Cinzel', serif;
+      font-size: 7px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+      flex-shrink: 0;
+    }
+
+    .dm-save-pill {
+      font-family: 'Cinzel', serif;
+      font-size: 8.5px;
+      color: var(--text-dim);
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 2px 5px;
+    }
+
+    .dm-save-pill b {
+      color: var(--text);
+      margin-left: 2px;
+    }
+
+    .hp-bar-wrap {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin: 4px 0 5px;
+      grid-column: 1 / -1;
+      width: 100%;
+    }
+    .hp-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.4s ease, background 0.4s;
+    }
+
+    /* ── HP / Combat Stats ── */
+    .card-combat {
+      margin-top: 8px; padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .hp-display {
+      display: flex; flex-direction: column; align-items: center;
+      background: rgba(139,32,32,0.1); border: 1px solid #4a1a1a;
+      border-radius: 3px; padding: 4px 10px; min-width: 70px;
+    }
+    .hp-label { font-family:'Cinzel',serif; font-size:7px; letter-spacing:1.5px; text-transform:uppercase; color:#7a3a3a; }
+    .hp-value { font-family:'Cinzel',serif; font-size:16px; font-weight:700; color:#e08080; line-height:1; }
+    .hp-max   { font-size:10px; color:#5a3a3a; }
+    .hp-temp  { font-size:10px; color:#6a8a6a; margin-top:1px; }
+
+    .defenses-text {
+      font-size:11px; color:var(--text-dim); font-style:italic;
+      flex: 1; min-width: 100px; line-height: 1.4;
+    }
+
+    /* ── Conditions ── */
+    .card-conditions {
+      margin-top: 7px; padding-top: 7px;
+      border-top: 1px solid var(--border);
+    }
+    .conditions-label {
+      font-family:'Cinzel',serif; font-size:7px; letter-spacing:1.5px;
+      text-transform:uppercase; color:var(--text-faint); margin-bottom:5px;
+      display:flex; align-items:center; gap:6px;
+    }
+    .conditions-list { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:5px; }
+    .condition-tag {
+      display: flex; align-items: center; gap: 3px;
+      font-family:'Cinzel',serif; font-size:8px; letter-spacing:0.5px;
+      padding: 2px 7px 2px 7px;
+      border-radius: 2px; border: 1px solid #5a3a1a;
+      background: rgba(90,50,10,0.2); color: #c8a060;
+    }
+    .condition-tag .cond-remove {
+      cursor:pointer; color:#7a5030; font-size:9px;
+      margin-left:2px; transition:color 0.15s;
+      background:none; border:none; padding:0; line-height:1;
+    }
+    .condition-tag .cond-remove:hover { color:var(--red-bright); }
+    .condition-add-row { display:flex; gap:4px; }
+    .condition-input {
+      flex:1; background:var(--surface2); border:1px solid var(--border);
+      border-radius:2px; color:var(--text); font-family:'Cinzel',serif;
+      font-size:9px; padding:4px 8px; outline:none; letter-spacing:0.5px;
+    }
+    .condition-input:focus { border-color:var(--gold-dim); }
+    .condition-add-btn {
+      padding:4px 10px; background:rgba(90,50,10,0.2); border:1px solid #5a3a1a;
+      border-radius:2px; color:#c8a060; font-family:'Cinzel',serif; font-size:8px;
+      cursor:pointer; transition:all 0.15s; white-space:nowrap;
+    }
+    .condition-add-btn:hover { border-color:var(--gold-dim); color:var(--gold); }
+
+    /* ── Condition editor CSS ── */
+    .card-movement {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid var(--border);
+    }
+    .move-track-label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 4px;
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+    }
+    .move-icon { font-size: 11px; }
+    .move-text { font-weight: 600; transition: color 0.2s; }
+    .move-pct  { margin-left: auto; color: var(--text-faint); font-size: 9px; }
+    .move-track-bar {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .move-track-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.3s ease, background 0.3s;
+      min-width: 0;
+    }
+
+    /* ── Reset animation ── */
+    @keyframes resetFlash {
+      0% { box-shadow: 0 0 0 0 rgba(180,40,40,0.6); }
+      50% { box-shadow: 0 0 0 12px rgba(180,40,40,0); }
+      100% { box-shadow: 0 0 0 0 rgba(180,40,40,0); }
+    }
+
+    .resetting {
+      animation: resetFlash 0.6s ease-out;
+    }
+
+    /* ── Config Panel ── */
+    .config-panel {
+      background: var(--surface);
+      border: 1px solid var(--border-bright);
+      border-radius: 4px;
+      padding: 20px 24px;
+      margin-bottom: 28px;
+    }
+
+    .config-title {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--gold-dim);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .config-fields {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .config-field label {
+      display: block;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+
+    .config-field input {
+      background: var(--surface2);
+      border: 1px solid var(--border-bright);
+      border-radius: 2px;
+      color: var(--text);
+      font-family: 'Crimson Text', serif;
+      font-size: 14px;
+      padding: 6px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .config-field input:focus { border-color: var(--gold-dim); }
+    .config-field input[type="password"] { width: 280px; font-size: 12px; }
+    .config-field input[type="text"] { width: 260px; }
+
+    .btn-connect {
+      padding: 7px 18px;
+      background: linear-gradient(135deg, #2a2010, #1a1608);
+      border: 1px solid var(--gold-dim);
+      border-radius: 2px;
+      color: var(--gold);
+      font-family: 'Cinzel', serif;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+      height: 34px;
+    }
+
+    .btn-connect:hover {
+      background: linear-gradient(135deg, #3a3020, #2a2010);
+      border-color: var(--gold);
+    }
+
+    .connect-msg {
+      font-size: 12px;
+      margin-left: 8px;
+      font-style: italic;
+    }
+
+    .connect-msg.ok { color: var(--green); }
+    .connect-msg.err { color: var(--red-bright); }
+
+    /* ── Page tabs ── */
+    .page-tabs {
+      display: flex;
+      gap: 2px;
+      padding: 0 32px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .page-tab {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 10px 18px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      margin-bottom: -1px;
+    }
+    .page-tab:hover { color: var(--text); }
+    .page-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+    /* ── Delete player button on card ── */
+    .card-delete-btn {
+      width: 20px; height: 20px;
+      border-radius: 2px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-faint);
+      font-size: 11px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .card-delete-btn:hover {
+      border-color: var(--red);
+      color: var(--red-bright);
+      background: rgba(139,32,32,0.15);
+    }
+
+    /* ── Grounding ── */
+    .grounded-tag {
+      font-family: 'Cinzel', serif; font-size: 10px; font-weight: 700;
+      color: #4acd6a; background: rgba(74,205,106,0.12);
+      border: 1px solid rgba(74,205,106,0.3); border-radius: 3px;
+      padding: 1px 6px; letter-spacing: 0.5px;
+    }
+    .card-grounding {
+      margin-top: 6px; padding: 7px 10px; border-radius: 3px;
+      border: 1px solid #3a2e10;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      font-size: 11px;
+    }
+    .grounding-rolling { border-color: #7a6a20; background: rgba(201,168,76,0.06); }
+    .grounding-success { border-color: #4acd6a; background: rgba(74,205,106,0.08); }
+    .grounding-failure { border-color: #c43030; background: rgba(196,48,48,0.08); }
+    .grounding-label { font-family:'Cinzel',serif; font-size:10px; font-weight:700; color:var(--gold); letter-spacing:1px; }
+    .grounding-roll { color: var(--text-dim); }
+    .grounding-roll b { color: var(--text); }
+    .grounding-rerolls { font-size:10px; color:var(--text-faint); font-style:italic; }
+    .grounding-outcome { font-family:'Cinzel',serif; font-weight:700; font-size:12px; }
+    .grounding-success .grounding-outcome { color: #4acd6a; }
+    .grounding-failure .grounding-outcome { color: var(--red-bright); }
+    .grounding-adv { font-size:9px; background:rgba(74,154,205,0.15); border:1px solid #2a5a7a; border-radius:3px; padding:1px 4px; color:#4a9acd; }
+
+    /* ── Notes page ── */
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .note-card {
+      background: linear-gradient(145deg, #121008, #0e0c07);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--border);
+      border-radius: 4px;
+      padding: 16px;
+    }
+    .note-card-header {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 10px; padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .note-card-name {
+      font-family: 'Cinzel', serif;
+      font-size: 13px; font-weight: 700;
+      color: var(--text); flex: 1;
+    }
+    .note-card-time {
+      font-size: 11px; color: var(--text-faint); font-style: italic;
+    }
+    .note-card-body {
+      font-family: 'Crimson Text', serif;
+      font-size: 14px; color: var(--text-dim);
+      line-height: 1.6;
+      max-height: 300px; overflow-y: auto;
+      word-break: break-word;
+    }
+    .note-card-body:empty::after {
+      content: 'No notes yet.';
+      color: var(--text-faint); font-style: italic;
+    }
+    .note-empty {
+      grid-column: 1/-1; text-align: center;
+      padding: 48px; color: var(--text-faint);
+      font-style: italic; font-family: 'Crimson Text', serif;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- App -->
+  <div id="app">
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="topbar-icon">⚔</span>
+        <div>
+          <div class="topbar-title">DM Command Board</div>
+        </div>
+        <div class="topbar-subtitle">Action Economy Tracker</div>
+      </div>
+      <div class="topbar-right">
+        <div class="round-display">
+          <div class="round-label">Round</div>
+          <div class="round-number" id="round-number">1</div>
+        </div>
+        <button class="btn-reset-zero" onclick="resetToZero()">
+          <span class="btn-icon">↺</span>
+          <span class="btn-text">Reset to 0</span>
+        </button>
+        <button class="btn-new-round" onclick="newRound()">
+          <span class="btn-icon">🎲</span>
+          <span class="btn-text">New Round</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="session-bar">
+      <span class="session-label">Session ID</span>
+      <input type="text" class="session-input" id="session-id" placeholder="campaign-1" value="campaign-1" />
+      <button class="btn-small" onclick="loadSession()">Load</button>
+      <button class="btn-small" onclick="clearHidden()" title="Restore any hidden players">Show all</button>
+      <div class="connection-status">
+        <div class="status-dot" id="conn-dot"></div>
+        <span id="conn-label">Disconnected</span>
+      </div>
+    </div>
+
+    <div class="page-tabs">
+      <button class="page-tab active" onclick="showPage('party')" id="tab-party">⚔ Party</button>
+      <button class="page-tab" onclick="showPage('notes')" id="tab-notes">📝 Notes</button>
+    </div>
+
+    <div class="main-content" id="page-party">
+      <!-- Supabase Config (hidden - credentials are pre-configured) -->
+      <div class="config-panel" id="config-panel" style="display:none">
+        <div class="config-title">⚙ Supabase Connection</div>
+        <div class="config-fields">
+          <div class="config-field">
+            <label>Project URL</label>
+            <input type="text" id="sb-url" placeholder="https://xxxx.supabase.co" />
+          </div>
+          <div class="config-field">
+            <label>Anon Key</label>
+            <input type="password" id="sb-key" placeholder="eyJhbGc..." />
+          </div>
+          <button class="btn-connect" onclick="connectSupabase()">Connect</button>
+          <span class="connect-msg" id="connect-msg"></span>
+        </div>
+      </div>
+
+      <div class="section-heading">Party</div>
+      <div class="player-grid" id="player-grid">
+        <div class="empty-state">
+          <div class="empty-icon">🗺</div>
+          <div class="empty-title">Awaiting Adventurers</div>
+          <p class="empty-sub">Connect to Supabase and load a session to see your party's action economy in real time.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-content" id="page-notes" style="display:none">
+      <div class="section-heading">Player Notes</div>
+      <div class="notes-grid" id="notes-grid">
+        <div class="note-empty">No players connected yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ─── Config ────────────────────────────────────────────────────────────────
+    const SUPABASE_URL = 'https://adqnhmmgrrptiljuvnwv.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkcW5obW1ncnJwdGlsanV2bnd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MDIzNzMsImV4cCI6MjA4OTM3ODM3M30.k_pxMDRvOtBasUgqk-THJmY3GoJ0Ppgdg5ZhK2pQ4UE';
+
+    let sb = null;
+    let players = {};
+    let roundNumber = parseInt(localStorage.getItem('dnd-round') || '1');
+
+    document.getElementById('round-number').textContent = roundNumber;
+
+    // Auto-start on load
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('app').classList.add('visible');
+      loadSavedConfig();
+    });
+
+    // ─── Supabase ──────────────────────────────────────────────────────────────
+    function loadSavedConfig() {
+      // Auto-populate and connect with baked-in credentials
+      document.getElementById('sb-url').value = SUPABASE_URL;
+      document.getElementById('sb-key').value = SUPABASE_ANON_KEY;
+      connectSupabase(true);
+    }
+
+    async function connectSupabase(silent = false) {
+      const url = SUPABASE_URL;
+      const key = SUPABASE_ANON_KEY;
+      try {
+        sb = supabase.createClient(url, key);
+        setConnStatus(true);
+        // Auto-load the last-used session immediately on connect
+        const savedSession = localStorage.getItem('dnd-last-session');
+        if (savedSession) {
+          document.getElementById('session-id').value = savedSession;
+        }
+        loadSession();
+      } catch(e) {
+        if (!silent) alert('Failed to connect: ' + e.message);
+        setConnStatus(false);
+      }
+    }
+
+    function setConnStatus(live) {
+      const dot = document.getElementById('conn-dot');
+      const label = document.getElementById('conn-label');
+      dot.className = 'status-dot' + (live ? ' live' : '');
+      label.textContent = live ? 'Live' : 'Disconnected';
+    }
+
+    // ─── Session ───────────────────────────────────────────────────────────────
+    let pollInterval = null;
+
+    // ─── Hidden players — persisted per session in localStorage ───────────────
+    function hiddenKey(session) { return 'dnd-hidden-' + session; }
+    function getHidden(session) {
+      try { return JSON.parse(localStorage.getItem(hiddenKey(session)) || '[]'); } catch(e) { return []; }
+    }
+    function setHidden(session, list) {
+      localStorage.setItem(hiddenKey(session), JSON.stringify(list));
+    }
+
+    async function fetchAllPlayers() {
+      if (!sb) return;
+      const session = document.getElementById('session-id').value.trim();
+      if (!session) return;
+      const { data, error } = await sb
+        .from('action_tracker')
+        .select('*')
+        .eq('session_id', session)
+        .order('player_name');
+      if (error) { console.error('[DM] poll error:', error); return; }
+      if (data) {
+        const hidden = getHidden(session);
+        const incoming = {};
+        data.forEach(row => {
+          if (!hidden.includes(row.player_name)) incoming[row.player_name] = row;
+        });
+        if (JSON.stringify(incoming) !== JSON.stringify(players)) {
+          players = incoming;
+          renderGrid();
+        }
+      }
+    }
+
+    async function loadSession() {
+      if (!sb) return;
+      const session = document.getElementById('session-id').value.trim();
+      if (!session) return;
+      localStorage.setItem('dnd-last-session', session);
+
+      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+      players = {};
+      renderGrid();
+      await fetchAllPlayers();
+      pollInterval = setInterval(fetchAllPlayers, 2000);
+    }
+
+    // ─── Page switching ────────────────────────────────────────────────────────
+    function showPage(page) {
+      document.getElementById('page-party').style.display = page === 'party' ? 'block' : 'none';
+      document.getElementById('page-notes').style.display = page === 'notes' ? 'block' : 'none';
+      document.getElementById('tab-party').classList.toggle('active', page === 'party');
+      document.getElementById('tab-notes').classList.toggle('active', page === 'notes');
+      renderNotesGrid();
+    }
+
+    // ─── Hide player from this DM view ─────────────────────────────────────────
+    // Does NOT delete the DB row — the player's extension would just recreate it.
+    // Instead, hides them locally (persisted in localStorage) so they don't reappear.
+    // To un-hide, reload the page and use the "Show hidden" button.
+    function hidePlayer(playerName) {
+      const session = document.getElementById('session-id').value.trim();
+      if (!confirm(`Hide "${playerName}" from this view?\n\nTheir data stays in the database. Reload the page to restore hidden players.`)) return;
+      const hidden = getHidden(session);
+      if (!hidden.includes(playerName)) hidden.push(playerName);
+      setHidden(session, hidden);
+      delete players[playerName];
+      renderGrid();
+      renderNotesGrid();
+    }
+
+    function clearHidden() {
+      const session = document.getElementById('session-id').value.trim();
+      setHidden(session, []);
+      fetchAllPlayers();
+    }
+
+    // ─── Notes grid ────────────────────────────────────────────────────────────
+    function renderNotesGrid() {
+      const grid = document.getElementById('notes-grid');
+      if (!grid) return;
+      const playerList = Object.values(players);
+      if (playerList.length === 0) {
+        grid.innerHTML = '<div class="note-empty">No players connected yet.</div>';
+        return;
+      }
+      // Build cards — use innerHTML so bold/italic/underline formatting is preserved
+      grid.innerHTML = '';
+      playerList.forEach(p => {
+        const notes = (p.custom_notes || '').trim();
+        const updated = p.last_updated ? timeAgo(p.last_updated) : 'never';
+        const card = document.createElement('div');
+        card.className = 'note-card';
+        card.innerHTML = `
+          <div class="note-card-header">
+            <div class="note-card-name">${esc(p.player_name)}</div>
+            <div class="note-card-time">Updated ${updated}</div>
+          </div>`;
+        const body = document.createElement('div');
+        body.className = 'note-card-body';
+        if (notes) {
+          body.innerHTML = notes; // preserve bold/italic/underline HTML
+        } else {
+          body.innerHTML = '<span style="color:var(--text-faint);font-style:italic">No notes yet.</span>';
+        }
+        card.appendChild(body);
+        grid.appendChild(card);
+      });
+    }
+
+    // ─── Render ────────────────────────────────────────────────────────────────
+    function renderGrid() {
+      const grid = document.getElementById('player-grid');
+      const playerList = Object.values(players);
+
+      if (playerList.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">🗺</div>
+            <div class="empty-title">No Players Found</div>
+            <p class="empty-sub">No players have connected to session "<strong>${document.getElementById('session-id').value}</strong>" yet.</p>
+          </div>`;
+      } else {
+        grid.innerHTML = playerList.map(p => renderCard(p)).join('');
+      }
+
+      // Always keep notes in sync
+      renderNotesGrid();
+    }
+
+    function renderCard(player) {
+      const state  = player.action_state || {};
+      const stats  = player.sheet_stats  || {};
+      const cs     = player.combat_stats || {};
+      const gs     = player.grounding_state || {};
+      const ism    = player.ism_value    || 0;
+      const invested  = state.investedActions || [];
+      const reactions = state.reactions || [];
+      const hasted    = !!state.hasted;
+      const hastedSlots = hasted ? 1 : 0;
+      const movementUsed = state.movementUsed || 0;
+      const maxMove      = cs.speed || stats.speed || 30;
+      const movePct      = Math.min(100, Math.round((movementUsed / maxMove) * 100));
+
+      const usedCount  = [state.action, state.bonusAction, state.hastedAction,
+                          ...reactions, ...invested].filter(Boolean).length;
+      const totalSlots = 1 + 1 + reactions.length + ism + hastedSlots;
+      const hasActivity = usedCount > 0 || movementUsed > 0;
+      const allUsed     = usedCount === totalSlots && totalSlots > 0;
+      const updated     = player.last_updated ? timeAgo(player.last_updated) : 'never';
+      const saves       = stats.savingThrows || {};
+
+      // HP values — v18 pushes numbers, coerce safely
+      const hpCurrent = cs.hpCurrent != null && cs.hpCurrent !== '' ? parseInt(cs.hpCurrent) : null;
+      const hpMax     = cs.hpMax     != null && cs.hpMax     !== '' ? parseInt(cs.hpMax)     : null;
+      const hpTemp    = cs.hpTemp    != null && cs.hpTemp    !== '' && cs.hpTemp !== '0' ? parseInt(cs.hpTemp) : null;
+      const hpPct     = (hpMax && hpMax > 0) ? Math.max(0, Math.min(100, Math.round((hpCurrent / hpMax) * 100))) : null;
+      const hpColor   = hpPct == null ? 'var(--text-faint)' : hpPct > 50 ? 'var(--green)' : hpPct > 25 ? 'var(--gold)' : 'var(--red-bright)';
+      const hpStatus  = hpCurrent === 0 ? ' 💀' : hpPct != null && hpPct <= 25 ? ' ⚠' : '';
+
+      const investedSlots = Array.from({ length: ism }, (_, i) => `
+        <div class="dm-slot ${invested[i] ? 'used-invested' : ''}" title="Invested Action ${i+1}">
+          <span class="dm-slot-icon">✦</span><span class="dm-slot-label">INV ${i+1}</span>
+        </div>`).join('');
+
+      const reactionSlots = reactions.map((used, i) => `
+        <div class="dm-slot ${used ? 'used-react' : ''}" title="Reaction ${i+1}">
+          <span class="dm-slot-icon">↺</span><span class="dm-slot-label">React ${i+1}</span>
+        </div>`).join('');
+
+      const hastedSlot = hasted ? `
+        <div class="dm-slot dm-slot-hasted ${state.hastedAction ? 'used-hasted' : ''}" title="Hasted Action">
+          <span class="dm-slot-icon">⚡</span><span class="dm-slot-label">Haste</span>
+        </div>` : '';
+
+      const dmStat = (icon, val, tip) =>
+        val ? `<div class="dm-stat" title="${tip}"><span class="dm-stat-icon">${icon}</span><span class="dm-stat-val">${esc(String(val))}</span></div>` : '';
+
+      // Saves — all 6 standard + SAN (cyan) + INV (teal)
+      const saveOrder = ['STR','DEX','CON','INT','WIS','CHA','SAN','INV'];
+      const savePills = saveOrder.filter(k => saves[k]).map(k => {
+        const color = k === 'SAN' ? 'color:#5aaad8' : k === 'INV' ? 'color:#5ad8a8' : '';
+        return `<span class="dm-save-pill" style="${color}">${k} <b>${esc(saves[k])}</b></span>`;
+      }).join('');
+
+      // Show stats section if we have anything meaningful
+      const hasStats = stats.ac || stats.passivePerception || stats.passiveInvestigation || stats.passiveInsight || cs.initiative;
+
+      const moveColor = movePct === 0 ? 'var(--text-faint)' : movePct >= 100 ? 'var(--red-bright)' : 'var(--gold)';
+
+      const cid = cssId(player.player_name);
+
+      // HP section — show whenever we have hpMax (even if hpCurrent is 0)
+      const showHp = hpMax != null;
+
+      return `
+        <div class="player-card ${hasActivity ? 'has-activity' : ''} ${hasted ? 'is-hasted' : ''}" id="card-${cid}">
+          <div class="card-header">
+            <div>
+              <div class="player-name">
+                ${esc(player.player_name)}${hpStatus}
+                ${hasted ? '<span class="haste-badge">⚡⚡ HASTED</span>' : ''}
+              </div>
+              <div class="player-session">${esc(player.session_id)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <div class="card-badge ${allUsed ? 'full-used' : ''}">${usedCount}/${totalSlots} used</div>
+              <button class="card-delete-btn" onclick="hidePlayer('${esc(player.player_name)}')" title="Hide from view">✕</button>
+            </div>
+          </div>
+
+          <!-- HP + Health Bar + Defenses -->
+          ${showHp ? `
+          <div class="card-combat">
+            <div class="hp-display">
+              <span class="hp-label">HP</span>
+              <span class="hp-value" style="color:${hpColor}">${hpCurrent != null ? hpCurrent : '?'}<span class="hp-max"> / ${hpMax}</span></span>
+              ${hpTemp ? `<span class="hp-temp">+${hpTemp} temp</span>` : ''}
+            </div>
+            <div class="hp-bar-wrap">
+              <div class="hp-bar-fill" style="width:${hpPct != null ? hpPct : 100}%;background:${hpColor}"></div>
+            </div>
+            ${cs.defenses ? `<div class="defenses-text">${esc(cs.defenses)}</div>` : ''}
+          </div>` : ''}
+
+          <div class="card-slots">
+            <div class="dm-slot ${state.action ? 'used-action' : ''}" title="Action">
+              <span class="dm-slot-icon">⚡</span><span class="dm-slot-label">Action</span>
+            </div>
+            ${hastedSlot}
+            <div class="dm-slot ${state.bonusAction ? 'used-bonus' : ''}" title="Bonus Action">
+              <span class="dm-slot-icon">✦</span><span class="dm-slot-label">Bonus</span>
+            </div>
+            ${reactionSlots}
+            ${ism > 0 ? `<div class="card-divider"></div>${investedSlots}` : ''}
+          </div>
+
+          <!-- Movement -->
+          <div class="card-movement">
+            <div class="move-track-label">
+              <span class="move-icon">🏃</span>
+              <span class="move-text" style="color:${moveColor}">${movementUsed} / ${maxMove} ft</span>
+              <span class="move-pct">${movePct}%</span>
+            </div>
+            <div class="move-track-bar">
+              <div class="move-track-fill" style="width:${movePct}%; background:${moveColor}"></div>
+            </div>
+          </div>
+
+          ${hasStats ? `
+          <div class="card-stats">
+            <div class="dm-stats-row">
+              ${dmStat('🛡', stats.ac, 'Armor Class')}
+              ${dmStat('👁', stats.passivePerception, 'Passive Perception')}
+              ${dmStat('🔍', stats.passiveInvestigation, 'Passive Investigation')}
+              ${dmStat('🧠', stats.passiveInsight, 'Passive Insight')}
+              ${cs.initiative ? dmStat('⚡', cs.initiative, 'Initiative') : ''}
+            </div>
+            ${savePills ? `<div class="dm-saves-row"><span class="dm-saves-lbl">Saves</span>${savePills}</div>` : ''}
+          </div>` : ''}
+
+          <div class="card-footer">
+            <span class="last-updated">Updated ${updated}</span>
+            ${ism > 0 ? `<span class="ism-tag">ISM ${ism}</span>` : ''}
+            ${state.grounded ? `<span class="grounded-tag">🌿 GROUNDED</span>` : ''}
+          </div>
+
+          ${gs && gs.phase ? `
+          <div class="card-grounding ${gs.phase === 'result' ? (gs.success ? 'grounding-success' : 'grounding-failure') : 'grounding-rolling'}">
+            <span class="grounding-label">⚗ Grounding DC ${gs.dc}</span>
+            <span class="grounding-roll">
+              ${gs.roll != null ? `Roll ${gs.roll} (CON ${gs.modifier >= 0 ? '+' : ''}${gs.modifier}) = <b>${gs.roll}</b>` : '🎲 Rolling…'}
+            </span>
+            ${gs.rerolls > 0 ? `<span class="grounding-rerolls">Rerolled ×${gs.rerolls}</span>` : ''}
+            ${gs.phase === 'result' ? `<span class="grounding-outcome">${gs.success ? '✓ Success' : '✗ Failure'}</span>` : ''}
+            ${gs.advantage ? `<span class="grounding-adv">ADV</span>` : ''}
+          </div>` : ''}
+        </div>`;
+    }
+
+    // ─── New Round ─────────────────────────────────────────────────────────────
+    async function resetAllActions(targetRound) {
+      if (!sb) { alert('Not connected to Supabase'); return; }
+      // Use the currently loaded session — never fall back to a hardcoded string
+      const session = document.getElementById('session-id').value.trim();
+      if (!session) { alert('No session loaded'); return; }
+
+      roundNumber = targetRound;
+      document.getElementById('round-number').textContent = roundNumber;
+      localStorage.setItem('dnd-round', roundNumber);
+
+      const playerNames = Object.keys(players);
+      for (const name of playerNames) {
+        const ism = players[name].ism_value || 0;
+        const prevState = players[name].action_state || {};
+        const prevReactions = prevState.reactions?.length || 2;
+        const fresh = {
+          action: false, bonusAction: false, hastedAction: false,
+          reactions: Array(prevReactions).fill(false),
+          investedActions: Array(ism).fill(false),
+          hasted: prevState.hasted || false,
+          movementUsed: 0
+        };
+
+        // Update local state immediately
+        players[name].action_state = fresh;
+        players[name].last_updated = new Date().toISOString();
+
+        // Set dm_reset = true. Players will see it, act on it, then clear it themselves.
+        // DO NOT use setTimeout to clear it here — that was the bug causing stuck resets.
+        await sb.from('action_tracker').update({
+          action_state: fresh,
+          dm_reset: true,
+          dm_reset_id: (players[name].dm_reset_id || 0) + 1,
+          last_updated: new Date().toISOString()
+        }).eq('player_name', name).eq('session_id', session);
+      }
+
+      renderGrid();
+      document.querySelectorAll('.player-card').forEach(card => {
+        card.classList.add('resetting');
+        setTimeout(() => card.classList.remove('resetting'), 700);
+      });
+    }
+
+    function newRound() {
+      resetAllActions(roundNumber + 1);
+    }
+
+    function resetToZero() {
+      if (!confirm('Reset round counter to 0 and clear all actions?')) return;
+      resetAllActions(0);
+    }
+
+    // ─── Utils ─────────────────────────────────────────────────────────────────
+    function esc(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function cssId(str) {
+      return String(str).replace(/[^a-zA-Z0-9]/g, '-');
+    }
+
+    function timeAgo(iso) {
+      const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+      if (diff < 10) return 'just now';
+      if (diff < 60) return `${Math.floor(diff)}s ago`;
+      if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+      return `${Math.floor(diff/3600)}h ago`;
+    }
+
+  </script>
+
+</body>
+</html>
