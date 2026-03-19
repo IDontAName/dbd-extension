@@ -822,7 +822,19 @@
     .page-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
 
     /* ── Delete player button on card ── */
-    .card-delete-btn {
+    .card-hide-btn {
+      width: 26px; height: 26px;
+      border-radius: 3px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-faint);
+      font-size: 12px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s; flex-shrink: 0;
+    }
+    .card-hide-btn:hover {
+      border-color: var(--gold-dim);
+      color: var(--gold);
+      background: rgba(201,168,76,0.1);
+    }
       width: 20px; height: 20px;
       border-radius: 2px;
       border: 1px solid var(--border);
@@ -1098,15 +1110,30 @@
     }
 
     // ─── Hide player from this DM view ─────────────────────────────────────────
-    // Does NOT delete the DB row — the player's extension would just recreate it.
-    // Instead, hides them locally (persisted in localStorage) so they don't reappear.
-    // To un-hide, reload the page and use the "Show hidden" button.
+    // Hides locally via localStorage — DB row stays, extension keeps working.
     function hidePlayer(playerName) {
       const session = document.getElementById('session-id').value.trim();
-      if (!confirm(`Hide "${playerName}" from this view?\n\nTheir data stays in the database. Reload the page to restore hidden players.`)) return;
+      if (!confirm(`Hide "${playerName}" from this view?\n\nThey will disappear from your board but their data stays in the database. Click "Show all" to restore them.`)) return;
       const hidden = getHidden(session);
       if (!hidden.includes(playerName)) hidden.push(playerName);
       setHidden(session, hidden);
+      delete players[playerName];
+      renderGrid();
+      renderNotesGrid();
+    }
+
+    // ─── Permanently delete player from database ────────────────────────────────
+    // WARNING: If the player's extension is still open on that session, it will
+    // recreate the row automatically. Use this when you're sure they've disconnected
+    // or moved to the correct session.
+    async function deletePlayer(playerName, sessionId) {
+      if (!sb) return;
+      if (!confirm(`Permanently delete "${playerName}" (session: ${sessionId}) from the database?\n\nNote: if their extension is still open on this session, the row will be recreated automatically. Make sure they change their session ID first, then delete.`)) return;
+      const { error } = await sb.from('action_tracker')
+        .delete()
+        .eq('player_name', playerName)
+        .eq('session_id', sessionId);
+      if (error) { alert('Delete failed: ' + error.message); return; }
       delete players[playerName];
       renderGrid();
       renderNotesGrid();
@@ -1248,7 +1275,8 @@
             </div>
             <div style="display:flex;align-items:center;gap:6px">
               <div class="card-badge ${allUsed ? 'full-used' : ''}">${usedCount}/${totalSlots} used</div>
-              <button class="card-delete-btn" onclick="hidePlayer('${esc(player.player_name)}')" title="Hide from view">✕</button>
+              <button class="card-hide-btn" onclick="hidePlayer('${esc(player.player_name)}')" title="Hide from this view (keeps DB row)">👁</button>
+              <button class="card-delete-btn" onclick="deletePlayer('${esc(player.player_name)}','${esc(player.session_id)}')" title="Permanently delete from database">🗑</button>
             </div>
           </div>
 
