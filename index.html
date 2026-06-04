@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>DM Command Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:#0c0a06; --bg2:#141008; --bg3:#1a1510;
+    --border:#2e2418; --border2:#3a2e1a;
+    --gold:#c9a84c; --gold-dim:#7a6230;
+    --text:#c8b890; --text-dim:#9a8f72; --text-faint:#5a5040;
+    --red:#c43030; --red-bright:#e84040;
+    --green:#4acd6a; --blue:#4a9acd; --purple:#b07ad0;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:'Crimson Text',serif; min-height:100vh; overflow-x:hidden; }
+
+  /* ── Top bar ── */
+  .topbar { background:linear-gradient(90deg,#0a0806,#141008); border-bottom:1px solid var(--border); padding:0 24px; height:56px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:100; }
+  .topbar-left { display:flex; align-items:center; gap:12px; }
+  .topbar-icon { color:var(--gold-dim); font-size:18px; }
+  .topbar-title { font-family:'Cinzel',serif; font-size:16px; font-weight:700; color:var(--gold); letter-spacing:3px; text-transform:uppercase; }
+  .topbar-sub { color:var(--text-dim); font-style:italic; font-size:14px; border-left:1px solid var(--border2); padding-left:12px; }
+  .topbar-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .round-display { font-family:'Cinzel',serif; font-size:11px; color:var(--text-dim); letter-spacing:1px; }
+  .round-num { color:var(--gold); font-size:15px; font-weight:700; }
+  .btn { padding:6px 14px; border-radius:3px; font-family:'Cinzel',serif; font-size:10px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; cursor:pointer; border:1px solid; transition:all 0.18s; white-space:nowrap; }
+  .btn-primary { background:rgba(201,168,76,0.12); border-color:var(--gold-dim); color:var(--gold); }
+  .btn-primary:hover { background:rgba(201,168,76,0.25); }
+  .btn-danger { background:rgba(196,48,48,0.1); border-color:#7a2020; color:var(--red-bright); }
+  .btn-danger:hover { background:rgba(196,48,48,0.2); }
+  .btn-small { padding:4px 10px; font-size:9px; }
+  .btn-ghost { background:transparent; border-color:var(--border2); color:var(--text-dim); }
+  .btn-ghost:hover { border-color:var(--gold-dim); color:var(--text); }
+
+  /* ── Session bar ── */
+  .session-bar { background:var(--bg2); border-bottom:1px solid var(--border); padding:10px 24px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .session-label { font-family:'Cinzel',serif; font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--text-faint); white-space:nowrap; }
+  .session-input { padding:5px 10px; background:#0e0d08; border:1px solid var(--border2); color:var(--text); font-size:13px; border-radius:2px; width:180px; }
+  .session-input:focus { outline:none; border-color:var(--gold-dim); }
+  .conn-dot { width:8px; height:8px; border-radius:50%; background:#555; flex-shrink:0; }
+  .conn-dot.live { background:var(--green); box-shadow:0 0 6px var(--green); }
+
+  /* ── Tabs ── */
+  .page-tabs { background:var(--bg2); border-bottom:1px solid var(--border); padding:0 24px; display:flex; gap:0; }
+  .page-tab { padding:10px 18px; font-family:'Cinzel',serif; font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-faint); cursor:pointer; border-bottom:2px solid transparent; transition:all 0.18s; background:none; border-top:none; border-left:none; border-right:none; }
+  .page-tab:hover { color:var(--text); }
+  .page-tab.active { color:var(--gold); border-bottom-color:var(--gold); }
+
+  /* ── Main areas ── */
+  .main-content { padding:20px 24px; }
+  .section-title { font-family:'Cinzel',serif; font-size:10px; letter-spacing:3px; text-transform:uppercase; color:var(--text-faint); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+  .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  /* ── Encounter management ── */
+  .encounters-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px; padding:12px 16px; background:var(--bg2); border:1px solid var(--border); border-radius:4px; }
+  .enc-label { font-family:'Cinzel',serif; font-size:9px; letter-spacing:2px; color:var(--text-faint); text-transform:uppercase; }
+  .enc-select { padding:5px 10px; background:#0e0d08; border:1px solid var(--border2); color:var(--text); font-size:13px; border-radius:2px; min-width:180px; }
+  .enc-select:focus { outline:none; border-color:var(--gold-dim); }
+  .new-enc-row { display:flex; gap:6px; align-items:center; }
+  .enc-name-input { padding:5px 10px; background:#0e0d08; border:1px solid var(--border2); color:var(--text); font-size:13px; border-radius:2px; width:160px; }
+  .enc-name-input:focus { outline:none; border-color:var(--gold-dim); }
+
+  /* ── Player grid ── */
+  .player-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px; }
+  .player-card { background:linear-gradient(145deg,var(--bg2),var(--bg3)); border:1px solid var(--border2); border-radius:4px; padding:14px; transition:box-shadow 0.2s; }
+  .player-card.has-activity { border-color:var(--gold-dim); }
+  .card-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; }
+  .player-name { font-family:'Cinzel',serif; font-size:14px; font-weight:700; color:var(--text); text-transform:capitalize; }
+  .player-session { font-size:11px; color:var(--text-faint); font-style:italic; margin-top:1px; }
+  .card-badge { font-family:'Cinzel',serif; font-size:9px; letter-spacing:1px; padding:2px 8px; border:1px solid var(--border2); border-radius:2px; color:var(--text-faint); white-space:nowrap; }
+  .card-badge.full-used { border-color:var(--red); color:var(--red-bright); }
+  .card-actions { display:flex; align-items:center; gap:5px; }
+  .card-btn { width:26px; height:26px; border-radius:3px; border:1px solid var(--border); background:transparent; color:var(--text-faint); font-size:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.15s; flex-shrink:0; line-height:1; }
+  .card-btn.hide-btn:hover { border-color:var(--gold-dim); color:var(--gold); background:rgba(201,168,76,0.1); }
+  .card-btn.del-btn:hover { border-color:var(--red); color:var(--red-bright); background:rgba(196,48,48,0.15); }
+
+  /* HP */
+  .card-combat { margin-top:8px; padding-top:8px; border-top:1px solid var(--border); }
+  .hp-display { display:flex; align-items:baseline; gap:6px; margin-bottom:4px; }
+  .hp-label { font-family:'Cinzel',serif; font-size:9px; letter-spacing:1px; text-transform:uppercase; color:var(--text-faint); }
+  .hp-value { font-family:'Cinzel',serif; font-size:18px; font-weight:700; }
+  .hp-max { font-size:12px; color:var(--text-faint); }
+  .hp-temp { font-size:11px; color:var(--blue); margin-left:4px; }
+  .hp-bar-wrap { height:3px; background:var(--border); border-radius:2px; overflow:hidden; margin:2px 0 5px; }
+  .hp-bar-fill { height:100%; border-radius:2px; transition:width 0.4s ease,background 0.4s; }
+  .defenses-text { font-size:11px; color:var(--text-dim); font-style:italic; margin-top:3px; }
+
+  /* Signet status */
+  .signet-row { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .signet-tag { font-family:'Cinzel',serif; font-size:9px; letter-spacing:1px; padding:2px 8px; border-radius:2px; border:1px solid; font-weight:700; }
+  .grounded-tag { color:var(--green); border-color:rgba(74,205,106,0.4); background:rgba(74,205,106,0.08); }
+  .shielded-tag { color:var(--blue); border-color:rgba(74,154,205,0.4); background:rgba(74,154,205,0.08); }
+
+  /* Grounding state */
+  .card-grounding { margin-top:6px; padding:6px 10px; border-radius:3px; border:1px solid var(--border2); display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:11px; }
+  .grounding-rolling { border-color:#7a6a20; background:rgba(201,168,76,0.05); }
+  .grounding-success { border-color:var(--green); background:rgba(74,205,106,0.07); }
+  .grounding-failure { border-color:var(--red); background:rgba(196,48,48,0.07); }
+  .grounding-label { font-family:'Cinzel',serif; font-size:9px; font-weight:700; color:var(--gold); letter-spacing:1px; }
+  .grounding-roll { color:var(--text-dim); }
+  .grounding-roll b { color:var(--text); }
+  .grounding-outcome { font-family:'Cinzel',serif; font-weight:700; font-size:11px; }
+  .grounding-success .grounding-outcome { color:var(--green); }
+  .grounding-failure .grounding-outcome { color:var(--red-bright); }
+
+  /* Action slots on DM card */
+  .card-slots { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid var(--border); }
+  .dm-slot { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:58px; height:46px; border-radius:3px; border:1px solid var(--border2); transition:all 0.18s; }
+  .dm-slot-icon { font-size:13px; line-height:1; }
+  .dm-slot-label { font-family:'Cinzel',serif; font-size:6.5px; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-faint); }
+  .used-action { border-color:var(--gold); background:rgba(201,168,76,0.1); }
+  .used-action .dm-slot-icon { color:var(--gold); }
+  .used-bonus { border-color:var(--purple); background:rgba(176,122,208,0.1); }
+  .used-bonus .dm-slot-icon { color:var(--purple); }
+  .used-react { border-color:var(--blue); background:rgba(74,154,205,0.1); }
+  .used-react .dm-slot-icon { color:var(--blue); }
+  .used-invested { border-color:var(--green); background:rgba(74,205,106,0.08); }
+  .used-invested .dm-slot-icon { color:var(--green); }
+  .used-hasted { border-color:#d0d050; background:rgba(200,200,40,0.08); }
+  .used-hasted .dm-slot-icon { color:#d0d050; }
+  .card-divider { width:1px; height:36px; background:var(--border2); margin:0 2px; }
+
+  /* Movement on DM card */
+  .card-movement { margin-top:8px; padding-top:8px; border-top:1px solid var(--border); }
+  .move-track-label { display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+  .move-icon { font-size:12px; }
+  .move-text { font-family:'Cinzel',serif; font-size:10px; font-weight:700; }
+  .move-pct { font-size:10px; color:var(--text-faint); margin-left:auto; }
+  .move-track-bar { height:3px; background:var(--border); border-radius:2px; overflow:hidden; }
+  .move-track-fill { height:100%; border-radius:2px; transition:width 0.3s,background 0.3s; }
+
+  /* Stats row */
+  .card-stats { margin-top:8px; padding-top:8px; border-top:1px solid var(--border); }
+  .dm-stats-row { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:4px; }
+  .dm-stat { display:flex; align-items:center; gap:3px; padding:2px 6px; border:1px solid var(--border); border-radius:2px; }
+  .dm-stat-icon { font-size:10px; }
+  .dm-stat-val { font-family:'Cinzel',serif; font-size:11px; font-weight:700; color:var(--text); }
+  .dm-saves-row { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-top:4px; }
+  .dm-saves-lbl { font-family:'Cinzel',serif; font-size:9px; letter-spacing:1px; text-transform:uppercase; color:var(--text-faint); margin-right:2px; }
+  .dm-save-pill { font-family:'Cinzel',serif; font-size:10px; padding:1px 6px; border:1px solid var(--border); border-radius:10px; color:var(--text-dim); }
+  .dm-save-pill b { color:var(--text); }
+
+  /* Card footer */
+  .card-footer { display:flex; align-items:center; justify-content:space-between; margin-top:8px; padding-top:6px; border-top:1px solid var(--border); }
+  .last-updated { font-size:10px; color:var(--text-faint); font-style:italic; }
+  .ism-tag { font-family:'Cinzel',serif; font-size:9px; padding:1px 7px; border:1px solid #1a4a3a; color:#3a9a6a; border-radius:2px; }
+  .haste-badge { font-size:9px; background:rgba(200,200,40,0.1); border:1px solid #5a5a10; border-radius:2px; padding:1px 5px; color:#d0d050; margin-left:5px; vertical-align:middle; }
+
+  /* Empty / loading */
+  .empty-state { grid-column:1/-1; text-align:center; padding:56px 24px; }
+  .empty-icon { font-size:40px; margin-bottom:12px; opacity:0.3; }
+  .empty-title { font-family:'Cinzel',serif; font-size:13px; letter-spacing:2px; color:var(--text-faint); margin-bottom:8px; }
+  .empty-sub { font-size:14px; color:var(--text-faint); font-style:italic; }
+
+  /* ── DM Edit Panel ── */
+  .dm-edit-panel { background:var(--bg2); border:1px solid var(--border2); border-radius:4px; padding:14px; margin-top:10px; }
+  .dm-edit-title { font-family:'Cinzel',serif; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--gold-dim); margin-bottom:10px; }
+  .dm-edit-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; margin-bottom:10px; }
+  .dm-edit-group { display:flex; flex-direction:column; gap:3px; }
+  .dm-edit-label { font-size:10px; color:var(--text-faint); font-family:'Cinzel',serif; letter-spacing:0.5px; }
+  .dm-edit-input { padding:4px 8px; background:#0e0d08; border:1px solid var(--border2); color:var(--text); font-size:13px; border-radius:2px; width:100%; }
+  .dm-edit-input:focus { outline:none; border-color:var(--gold-dim); }
+  .dm-edit-check { font-size:11px; color:var(--text-dim); display:flex; align-items:center; gap:5px; cursor:pointer; }
+
+  /* Notes */
+  .notes-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+  .note-card { background:var(--bg2); border:1px solid var(--border2); border-radius:4px; padding:14px; }
+  .note-card-name { font-family:'Cinzel',serif; font-size:13px; font-weight:700; color:var(--text); margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+  .note-card-body { font-size:14px; color:var(--text-dim); line-height:1.6; word-break:break-word; max-height:250px; overflow-y:auto; }
+  .note-card-body:empty::after { content:'No notes yet.'; color:var(--text-faint); font-style:italic; }
+  .note-empty { grid-column:1/-1; text-align:center; padding:40px; color:var(--text-faint); font-style:italic; font-size:14px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-icon">⚔</span>
+      <div>
+        <div class="topbar-title">DM Command Board</div>
+      </div>
+      <span class="topbar-sub">Action Economy Tracker</span>
+    </div>
+    <div class="topbar-right">
+      <div class="round-display">Round <span class="round-num" id="round-num">1</span></div>
+      <button class="btn btn-ghost btn-small" onclick="resetRoundCounter()">↺ Reset to 0</button>
+      <button class="btn btn-primary btn-small" onclick="newRound()">🎲 New Round</button>
+    </div>
+  </div>
+
+  <div class="session-bar">
+    <button class="btn btn-primary btn-small" onclick="loadSession()">⟳ Refresh</button>
+    <button class="btn btn-ghost btn-small" onclick="clearHidden()">Show all</button>
+    <span class="conn-dot" id="conn-dot"></span>
+    <span id="conn-status" style="font-size:11px;color:var(--text-faint)">Connected</span>
+    <span style="font-size:11px;color:var(--text-faint);font-style:italic;margin-left:8px">All characters sync automatically · use Encounters to group players</span>
+    <input type="hidden" id="session-id" value="global"/>
+  </div>
+
+  <div class="page-tabs">
+    <button class="page-tab active" id="tab-party" onclick="showPage('party')">⚔ Party</button>
+    <button class="page-tab" id="tab-encounters" onclick="showPage('encounters')">🗺 Encounters</button>
+    <button class="page-tab" id="tab-notes" onclick="showPage('notes')">📝 Notes</button>
+  </div>
+
+  <!-- Party page -->
+  <div class="main-content" id="page-party">
+    <div class="section-title">Party</div>
+    <div class="player-grid" id="player-grid">
+      <div class="empty-state">
+        <div class="empty-icon">🗺</div>
+        <div class="empty-title">Awaiting Adventurers</div>
+        <p class="empty-sub">Connect to Supabase and load a session to see your party's action economy in real time.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Encounters page -->
+  <div class="main-content" id="page-encounters" style="display:none">
+    <div class="section-title">Encounters</div>
+    <div class="encounters-bar">
+      <span class="enc-label">Active Encounter</span>
+      <select class="enc-select" id="enc-select" onchange="switchEncounter(this.value)">
+        <option value="">— All Players —</option>
+      </select>
+      <div class="new-enc-row">
+        <input class="enc-name-input" id="enc-name-input" type="text" placeholder="New encounter name…"/>
+        <button class="btn btn-primary btn-small" onclick="createEncounter()">+ Create</button>
+      </div>
+    </div>
+    <div id="enc-player-manager" style="display:none">
+      <div class="section-title">Manage Players in Encounter</div>
+      <div id="enc-player-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;"></div>
+      <button class="btn btn-danger btn-small" onclick="deleteEncounter()">🗑 Delete Encounter</button>
+    </div>
+  </div>
+
+  <!-- Notes page -->
+  <div class="main-content" id="page-notes" style="display:none">
+    <div class="section-title">Player Notes</div>
+    <div class="notes-grid" id="notes-grid">
+      <div class="note-empty">No players connected yet.</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+  const SUPABASE_URL = 'https://adqnhmmgrrptiljuvnwv.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkcW5obW1ncnJwdGlsanV2bnd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MDIzNzMsImV4cCI6MjA4OTM3ODM3M30.k_pxMDRvOtBasUgqk-THJmY3GoJ0Ppgdg5ZhK2pQ4UE';
+
+  let sb = null, players = {}, pollInterval = null;
+  let roundNumber = parseInt(localStorage.getItem('dnd-round') || '1');
+  let encounters = [], activeEncounterId = null;
+  let currentPage = 'party';
+
+  document.getElementById('round-num').textContent = roundNumber;
+
+  // ─── Connect on load ────────────────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', function() {
+    sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    document.getElementById('conn-dot').classList.add('live');
+    document.getElementById('conn-status').textContent = 'Connected';
+
+    loadEncounters();
+    loadSession();
+    document.getElementById('session-id').addEventListener('keydown', function(e) { if (e.key === 'Enter') loadSession(); });
+  });
+
+  // ─── Polling ────────────────────────────────────────────────────────────────
+  async function fetchAllPlayers() {
+    if (!sb) return;
+    const session = document.getElementById('session-id').value.trim();
+    if (!session) return;
+    // Filter by active encounter if one is selected
+    let query = sb.from('action_tracker').select('*').not('char_id', 'is', null).order('player_name');
+    if (activeEncounterId) {
+      const enc = encounters.find(e => e.id === activeEncounterId);
+      if (enc && enc.player_names && enc.player_names.length > 0) {
+        query = query.in('player_name', enc.player_names);
+      }
+    }
+    const { data, error } = await query;
+    if (error) return;
+    if (data) {
+      const hidden = getHidden(session);
+      const incoming = {};
+      data.forEach(row => { if (!hidden.includes(row.player_name)) incoming[row.player_name] = row; });
+      if (JSON.stringify(incoming) !== JSON.stringify(players)) {
+        players = incoming;
+        renderGrid();
+      }
+    }
+  }
+
+  async function loadSession() {
+    if (!sb) return;
+    const session = document.getElementById('session-id').value.trim();
+    if (!session) return;
+    localStorage.setItem('dnd-last-session', session);
+    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+    players = {}; renderGrid();
+    await fetchAllPlayers();
+    // Fast poll for action economy & HP (2s), separate slower stats push handles itself
+    pollInterval = setInterval(fetchAllPlayers, 2000);
+  }
+
+  // ─── Round management ────────────────────────────────────────────────────────
+  async function newRound() {
+    if (!sb) return;
+    roundNumber++;
+    localStorage.setItem('dnd-round', roundNumber);
+    document.getElementById('round-num').textContent = roundNumber;
+    for (const key of Object.keys(players)) {
+      const row = players[key];
+      const r = parseInt(row.action_state?.reactions?.length || 1);
+      const fresh = { action:false, bonusAction:false, hastedAction:false, reactions:new Array(r).fill(false), investedActions:new Array(row.ism_value||0).fill(false), hasted: row.action_state?.hasted||false, movementUsed:0, grounded: row.action_state?.grounded||false, shielded: row.action_state?.shielded||false };
+      const q = row.char_id
+        ? sb.from('action_tracker').update({ action_state:fresh, dm_reset:true, dm_reset_id:(row.dm_reset_id||0)+1, last_updated:new Date().toISOString() }).eq('char_id', row.char_id)
+        : sb.from('action_tracker').update({ action_state:fresh, dm_reset:true, dm_reset_id:(row.dm_reset_id||0)+1, last_updated:new Date().toISOString() }).eq('player_name', row.player_name);
+      await q;
+    }
+    await fetchAllPlayers();
+  }
+
+  function resetRoundCounter() {
+    roundNumber = 0; localStorage.setItem('dnd-round','0');
+    document.getElementById('round-num').textContent = roundNumber;
+  }
+
+  // ─── Encounters ──────────────────────────────────────────────────────────────
+  async function loadEncounters() {
+    if (!sb) return;
+    const session = document.getElementById('session-id').value.trim() || localStorage.getItem('dnd-last-session') || '';
+    const { data } = await sb.from('encounters').select('*').not('char_id', 'is', null).order('created_at');
+    if (data) {
+      encounters = data;
+      renderEncounterSelect();
+      renderEncounterManager();
+    }
+  }
+
+  function renderEncounterSelect() {
+    const sel = document.getElementById('enc-select');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">— All Players —</option>';
+    encounters.forEach(enc => {
+      const opt = document.createElement('option');
+      opt.value = enc.id; opt.textContent = enc.name;
+      if (enc.id === cur) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function renderEncounterManager() {
+    const manager = document.getElementById('enc-player-manager');
+    const listEl = document.getElementById('enc-player-list');
+    if (!activeEncounterId) { manager.style.display = 'none'; return; }
+    manager.style.display = 'block';
+    const enc = encounters.find(e => e.id === activeEncounterId);
+    if (!enc) return;
+    listEl.innerHTML = '';
+    // All players in current session
+    const allPlayerNames = Object.keys(players);
+    const inEnc = enc.player_names || [];
+    allPlayerNames.forEach(name => {
+      const inIt = inEnc.includes(name);
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-small ' + (inIt ? 'btn-primary' : 'btn-ghost');
+      btn.textContent = (inIt ? '✓ ' : '+ ') + name;
+      btn.onclick = () => togglePlayerInEncounter(enc, name, !inIt);
+      listEl.appendChild(btn);
+    });
+  }
+
+  async function switchEncounter(id) {
+    activeEncounterId = id || null;
+    renderEncounterManager();
+    await fetchAllPlayers();
+    renderGrid();
+  }
+
+  async function createEncounter() {
+    if (!sb) return;
+    const nameInput = document.getElementById('enc-name-input');
+    const name = nameInput.value.trim();
+    if (!name) return;
+    const session = document.getElementById('session-id').value.trim();
+    const { data } = await sb.from('encounters').insert({ name, session_id: session, player_names: [] }).select().single();
+    if (data) {
+      nameInput.value = '';
+      encounters.push(data);
+      renderEncounterSelect();
+    }
+  }
+
+  async function deleteEncounter() {
+    if (!activeEncounterId || !sb) return;
+    if (!confirm('Delete this encounter?')) return;
+    await sb.from('encounters').delete().eq('id', activeEncounterId);
+    encounters = encounters.filter(e => e.id !== activeEncounterId);
+    activeEncounterId = null;
+    document.getElementById('enc-select').value = '';
+    renderEncounterSelect();
+    renderEncounterManager();
+    await fetchAllPlayers();
+  }
+
+  async function togglePlayerInEncounter(enc, playerName, add) {
+    const names = [...(enc.player_names || [])];
+    if (add) { if (!names.includes(playerName)) names.push(playerName); }
+    else { const idx = names.indexOf(playerName); if (idx >= 0) names.splice(idx, 1); }
+    enc.player_names = names;
+    await sb.from('encounters').update({ player_names: names }).eq('id', enc.id);
+    renderEncounterManager();
+  }
+
+  // ─── Hide/Delete ─────────────────────────────────────────────────────────────
+  function getHidden() { try { return JSON.parse(localStorage.getItem('dnd-hidden') || '[]'); } catch(e) { return []; } }
+  function setHidden(list) { localStorage.setItem('dnd-hidden', JSON.stringify(list)); }
+
+  function hidePlayer(charKey) {
+    if (!confirm('Hide this player from view? Use "Show all" to restore.')) return;
+    const hidden = getHidden();
+    if (!hidden.includes(charKey)) hidden.push(charKey);
+    setHidden(hidden);
+    delete players[charKey];
+    renderGrid(); renderNotesGrid();
+  }
+
+  async function deletePlayer(playerName, sessionId) {
+    if (!sb) return;
+    const row = players[playerName];
+    const lastUp = row && row.last_updated ? new Date(row.last_updated) : null;
+    const secsAgo = lastUp ? Math.floor((Date.now() - lastUp.getTime()) / 1000) : 999;
+    const msg = secsAgo < 30
+      ? '⚠ "' + playerName + '" appears ACTIVE (updated ' + secsAgo + 's ago).\n\nDeleting will only work if they close/change their session first.\n\nDelete anyway?'
+      : 'Delete "' + playerName + '" from the database?\n\nNote: if their extension is still running on this session, the row will be recreated.';
+    if (!confirm(msg)) return;
+    // Delete by char_id if available, fall back to player_name
+    const row = players[playerName] || players[sessionId] || {};
+    const q = row.char_id
+      ? sb.from('action_tracker').delete().eq('char_id', row.char_id)
+      : sb.from('action_tracker').delete().eq('player_name', playerName);
+    await q;
+    delete players[playerName];
+    renderGrid(); renderNotesGrid();
+  }
+
+  function clearHidden() { setHidden([]); fetchAllPlayers(); }
+
+  // ─── DM score editing ────────────────────────────────────────────────────────
+  function toggleEditPanel(playerName) {
+    const id = 'edit-' + cssId(playerName);
+    const existing = document.getElementById(id);
+    if (existing) { existing.remove(); return; }
+    const card = document.getElementById('card-' + cssId(playerName));
+    if (!card) return;
+    const row = players[playerName];
+    const cs = row.custom_scores || {};
+    const panel = document.createElement('div');
+    panel.className = 'dm-edit-panel'; panel.id = id;
+    panel.innerHTML =
+      '<div class="dm-edit-title">⚙ Edit Scores for ' + esc(playerName) + '</div>' +
+      '<div class="dm-edit-grid">' +
+        '<div class="dm-edit-group"><label class="dm-edit-label">Sanity Score</label><input class="dm-edit-input" type="number" min="1" max="30" id="e-san-' + cssId(playerName) + '" value="' + (cs.sanityScore||10) + '"/></div>' +
+        '<div class="dm-edit-group"><label class="dm-edit-label">Investiture Score</label><input class="dm-edit-input" type="number" min="1" max="30" id="e-inv-' + cssId(playerName) + '" value="' + (cs.investitureScore||10) + '"/></div>' +
+        '<div class="dm-edit-group"><label class="dm-edit-label">Shielding SLD</label><input class="dm-edit-input" type="number" min="0" max="50" id="e-sld-' + cssId(playerName) + '" value="' + (cs.shieldingSld||0) + '"/></div>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;margin-bottom:8px">' +
+        '<label class="dm-edit-check"><input type="checkbox" id="e-sanprof-' + cssId(playerName) + '"' + (cs.sanProf ? ' checked' : '') + '/> Prof: Sanity</label>' +
+        '<label class="dm-edit-check"><input type="checkbox" id="e-invprof-' + cssId(playerName) + '"' + (cs.invProf ? ' checked' : '') + '/> Prof: Investiture</label>' +
+      '</div>' +
+      '<button class="btn btn-primary btn-small" onclick="savePlayerScores(\'' + esc(playerName) + '\')">✓ Save</button>';
+    card.appendChild(panel);
+  }
+
+  async function savePlayerScores(playerName) {
+    if (!sb) return;
+    const cid = cssId(playerName);
+    const san   = Math.max(1, Math.min(30, parseInt(document.getElementById('e-san-' + cid)?.value) || 10));
+    const inv   = Math.max(1, Math.min(30, parseInt(document.getElementById('e-inv-' + cid)?.value) || 10));
+    const sld   = Math.max(0, Math.min(50, parseInt(document.getElementById('e-sld-' + cid)?.value) || 0));
+    const sanP  = !!document.getElementById('e-sanprof-' + cid)?.checked;
+    const invP  = !!document.getElementById('e-invprof-' + cid)?.checked;
+    const ism   = Math.max(0, Math.floor((inv - 10) / 2));
+    const cs = { sanityScore:san, investitureScore:inv, sanProf:sanP, invProf:invP, ismValue:ism, shieldingSld:sld };
+    const pRow = Object.values(players).find(p => (p.char_name||p.player_name) === playerName);
+    const q2 = pRow && pRow.char_id
+      ? sb.from('action_tracker').update({ custom_scores: cs, last_updated: new Date().toISOString() }).eq('char_id', pRow.char_id)
+      : sb.from('action_tracker').update({ custom_scores: cs, last_updated: new Date().toISOString() }).eq('player_name', playerName);
+    await q2;
+    // Close panel
+    const panel = document.getElementById('edit-' + cid); if (panel) panel.remove();
+    await fetchAllPlayers();
+  }
+
+  // ─── Render ──────────────────────────────────────────────────────────────────
+  function renderGrid() {
+    const grid = document.getElementById('player-grid');
+    const playerList = Object.values(players);
+    if (playerList.length === 0) {
+      grid.innerHTML = '<div class="empty-state"><div class="empty-icon">🗺</div><div class="empty-title">No Players Found</div><p class="empty-sub">No players have connected to session "<strong>' + esc(document.getElementById('session-id').value) + '</strong>" yet.</p></div>';
+    } else {
+      grid.innerHTML = playerList.map(p => renderCard(p)).join('');
+    }
+    renderNotesGrid();
+    if (currentPage === 'encounters') renderEncounterManager();
+  }
+
+  function renderCard(player) {
+    // Support both old (player_name) and new (char_name) schema
+    player.player_name = player.char_name || player.player_name;
+    const state = player.action_state || {};
+    const stats = player.sheet_stats || {};
+    const cs    = player.combat_stats || {};
+    const gs    = player.grounding_state || {};
+    const ism   = player.ism_value || 0;
+    const invested  = state.investedActions || [];
+    const reactions = state.reactions || [false];
+    const hasted    = !!state.hasted;
+    const movementUsed = state.movementUsed || 0;
+    const maxMove  = cs.speed || stats.speed || 30;
+    const movePct  = Math.min(100, Math.round((movementUsed / maxMove) * 100));
+    const usedCount = [state.action, state.bonusAction, state.hastedAction, ...reactions, ...invested].filter(Boolean).length;
+    const totalSlots = 1 + 1 + reactions.length + ism + (hasted ? 1 : 0);
+    const hasActivity = usedCount > 0 || movementUsed > 0;
+    const allUsed   = usedCount === totalSlots && totalSlots > 0;
+    const updated   = player.last_updated ? timeAgo(player.last_updated) : 'never';
+    const saves     = stats.savingThrows || {};
+
+    // HP
+    const hpCurrent = cs.hpCurrent != null && cs.hpCurrent !== '' ? parseInt(cs.hpCurrent) : null;
+    const hpMax     = cs.hpMax     != null && cs.hpMax     !== '' ? parseInt(cs.hpMax)     : null;
+    const hpTemp    = cs.hpTemp    && cs.hpTemp !== '0' ? parseInt(cs.hpTemp) : null;
+    const hpPct     = (hpMax && hpMax > 0) ? Math.max(0, Math.min(100, Math.round(((hpCurrent||0) / hpMax) * 100))) : null;
+    const hpColor   = hpPct == null ? 'var(--text-faint)' : hpPct > 50 ? 'var(--green)' : hpPct > 25 ? 'var(--gold)' : 'var(--red-bright)';
+    const hpStatus  = hpCurrent === 0 ? ' 💀' : (hpPct != null && hpPct <= 25) ? ' ⚠' : '';
+    const showHp    = hpMax != null;
+
+    const moveColor = movePct === 0 ? 'var(--text-faint)' : movePct >= 100 ? 'var(--red-bright)' : 'var(--gold)';
+    const cid       = cssId(player.player_name);
+
+    // Slot rendering
+    const investedSlots = Array.from({length:ism},(_,i) =>
+      `<div class="dm-slot ${invested[i]?'used-invested':''}"><span class="dm-slot-icon">✦</span><span class="dm-slot-label">INV ${i+1}</span></div>`).join('');
+    const reactionSlots = reactions.map((used,i) =>
+      `<div class="dm-slot ${used?'used-react':''}"><span class="dm-slot-icon">↺</span><span class="dm-slot-label">React</span></div>`).join('');
+    const hastedSlot = hasted ? `<div class="dm-slot ${state.hastedAction?'used-hasted':''}"><span class="dm-slot-icon">⚡</span><span class="dm-slot-label">Haste</span></div>` : '';
+
+    const dmStat = (icon,val,tip) => val ? `<div class="dm-stat" title="${tip}"><span class="dm-stat-icon">${icon}</span><span class="dm-stat-val">${esc(String(val))}</span></div>` : '';
+    const saveOrder = ['STR','DEX','CON','INT','WIS','CHA','SAN','INV'];
+    const savePills = saveOrder.filter(k => saves[k]).map(k => {
+      const color = k==='SAN'?'color:#5aaad8':k==='INV'?'color:#5ad8a8':'';
+      return `<span class="dm-save-pill" style="${color}">${k} <b>${esc(saves[k])}</b></span>`;
+    }).join('');
+    const hasStats = stats.ac || stats.passivePerception || cs.initiative;
+
+    // Signet status
+    const groundedTag  = state.grounded  ? '<span class="signet-tag grounded-tag">🌿 GROUNDED</span>'  : '';
+    const shieldedTag  = state.shielded  ? '<span class="signet-tag shielded-tag">🛡 SHIELDED</span>'  : '';
+
+    // Grounding state row
+    let groundingRow = '';
+    if (gs && gs.phase) {
+      const cls = gs.phase === 'result' ? (gs.success ? 'grounding-success' : 'grounding-failure') : 'grounding-rolling';
+      const outcome = gs.phase === 'result' ? (gs.success ? '✓ Success' : '✗ Failure') : '';
+      groundingRow = `<div class="card-grounding ${cls}"><span class="grounding-label">⚗ ${esc(gs.type||'GROUNDING')} DC${gs.dc||''}</span><span class="grounding-roll">Roll <b>${gs.roll||'—'}</b></span>${gs.rerolls?`<span style="font-size:10px;color:var(--text-faint)">×${gs.rerolls} reroll</span>`:''}${outcome?`<span class="grounding-outcome">${outcome}</span>`:''}</div>`;
+    }
+
+    return `<div class="player-card ${hasActivity?'has-activity':''}" id="card-${cid}">
+      <div class="card-header">
+        <div>
+          <div class="player-name">${esc(player.player_name)}${hpStatus}${hasted?'<span class="haste-badge">⚡⚡ HASTED</span>':''}</div>
+          <div class="player-session">${esc(player.session_id)}</div>
+        </div>
+        <div class="card-actions">
+          <div class="card-badge ${allUsed?'full-used':''}">${usedCount}/${totalSlots}</div>
+          <button class="card-btn" title="Edit SAN/INV/Shielding scores" onclick="toggleEditPanel('${esc(player.player_name)}')">⚙</button>
+          <button class="card-btn hide-btn" onclick="hidePlayer('${esc(player.player_name)}')" title="Hide">👁</button>
+          <button class="card-btn del-btn" onclick="deletePlayer('${esc(player.player_name)}','${esc(player.session_id)}')" title="Delete">🗑</button>
+        </div>
+      </div>
+      ${(groundedTag||shieldedTag)?`<div class="signet-row">${groundedTag}${shieldedTag}</div>`:''}
+      ${showHp?`<div class="card-combat">
+        <div class="hp-display"><span class="hp-label">HP</span><span class="hp-value" style="color:${hpColor}">${hpCurrent!=null?hpCurrent:'?'}<span class="hp-max"> / ${hpMax}</span></span>${hpTemp?`<span class="hp-temp">+${hpTemp} tmp</span>`:''}</div>
+        <div class="hp-bar-wrap"><div class="hp-bar-fill" style="width:${hpPct!=null?hpPct:100}%;background:${hpColor}"></div></div>
+        ${cs.defenses?`<div class="defenses-text">${esc(cs.defenses)}</div>`:''}
+      </div>`:''}
+      ${groundingRow}
+      <div class="card-slots">
+        <div class="dm-slot ${state.action?'used-action':''}"><span class="dm-slot-icon">⚡</span><span class="dm-slot-label">Action</span></div>
+        ${hastedSlot}
+        <div class="dm-slot ${state.bonusAction?'used-bonus':''}"><span class="dm-slot-icon">✦</span><span class="dm-slot-label">Bonus</span></div>
+        ${reactionSlots}
+        ${ism>0?`<div class="card-divider"></div>${investedSlots}`:''}
+      </div>
+      <div class="card-movement">
+        <div class="move-track-label">
+          <span class="move-icon">🏃</span>
+          <span class="move-text" style="color:${moveColor}">${movementUsed} / ${maxMove} ft</span>
+          <span class="move-pct">${movePct}%</span>
+        </div>
+        <div class="move-track-bar"><div class="move-track-fill" style="width:${movePct}%;background:${moveColor}"></div></div>
+      </div>
+      ${hasStats?`<div class="card-stats">
+        <div class="dm-stats-row">
+          ${dmStat('🛡',stats.ac,'AC')}${dmStat('👁',stats.passivePerception,'Passive Perception')}${dmStat('🔍',stats.passiveInvestigation,'Passive Investigation')}${dmStat('🧠',stats.passiveInsight,'Passive Insight')}${cs.initiative?dmStat('⚡',cs.initiative,'Initiative'):''}
+        </div>
+        ${savePills?`<div class="dm-saves-row"><span class="dm-saves-lbl">Saves</span>${savePills}</div>`:''}
+      </div>`:''}
+      <div class="card-footer"><span class="last-updated">Updated ${updated}</span>${ism>0?`<span class="ism-tag">ISM ${ism}</span>`:''}</div>
+    </div>`;
+  }
+
+  function renderNotesGrid() {
+    const grid = document.getElementById('notes-grid'); if (!grid) return;
+    const playerList = Object.values(players);
+    if (playerList.length === 0) { grid.innerHTML = '<div class="note-empty">No players connected yet.</div>'; return; }
+    grid.innerHTML = '';
+    playerList.forEach(p => {
+      const notes = (p.custom_notes || '').trim();
+      const card = document.createElement('div'); card.className = 'note-card';
+      card.innerHTML = '<div class="note-card-name">' + esc(p.player_name) + '</div><div class="note-card-body">' + (notes || '') + '</div>';
+      grid.appendChild(card);
+    });
+  }
+
+  // ─── Page switching ───────────────────────────────────────────────────────────
+  function showPage(page) {
+    currentPage = page;
+    document.getElementById('page-party').style.display      = page === 'party'      ? 'block' : 'none';
+    document.getElementById('page-encounters').style.display = page === 'encounters' ? 'block' : 'none';
+    document.getElementById('page-notes').style.display      = page === 'notes'      ? 'block' : 'none';
+    document.getElementById('tab-party').classList.toggle('active', page === 'party');
+    document.getElementById('tab-encounters').classList.toggle('active', page === 'encounters');
+    document.getElementById('tab-notes').classList.toggle('active', page === 'notes');
+    if (page === 'notes') renderNotesGrid();
+    if (page === 'encounters') { loadEncounters(); renderEncounterManager(); }
+  }
+
+  // ─── Utilities ────────────────────────────────────────────────────────────────
+  function cssId(name) { return name.replace(/[^a-zA-Z0-9]/g,'_'); }
+  function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function timeAgo(ts) {
+    const s = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
+    if (s < 60) return s + 's ago';
+    if (s < 3600) return Math.floor(s/60) + 'm ago';
+    return Math.floor(s/3600) + 'h ago';
+  }
+</script>
+</body>
+</html>
